@@ -144,6 +144,16 @@ body:is([data-page="reading"],[data-page="daily"],[data-page="manual"]) .nav-lay
 .modal-card-info h2 {font:400 34px/1.1 Georgia,serif;letter-spacing:-.7px}
 .keyword-row span {border-radius:3px;background:var(--surface-sunk);font-size:12px}
 .sheet-body {line-height:1.75}.modal-meanings {border-color:var(--separator)}
+.arcana-brief {display:grid;gap:16px;margin:18px 0 8px}
+.arcana-brief [data-arcana-side] {padding-left:16px;border-left:2px solid var(--separator)}
+.arcana-brief .is-drawn {border-color:var(--accent);background:var(--surface-sunk);padding:14px 16px}
+.arcana-brief strong {display:block;font-size:14px;line-height:1.5;color:var(--accent)}
+.arcana-brief p {font-size:17px;line-height:1.65;margin:5px 0 0;overflow-wrap:anywhere}
+.arcana-brief small,.arcana-credit {color:var(--label-2);font-size:13px;line-height:1.6}
+.arcana-credit {max-width:68ch;margin:0 0 24px}
+.reading-alternative {margin:4px 0 18px}
+.reading-alternative summary {cursor:pointer;padding:10px 0;font-size:15px;line-height:1.6}
+.reading-alternative[open] {border-bottom:1px solid var(--separator)}
 @media(max-width:1000px){
  body.reading-active main {padding:28px 32px 0}
  .editorial-hero {gap:30px}.editorial-hero .book-title,.editorial-hero .spread-main-title {font-size:42px}
