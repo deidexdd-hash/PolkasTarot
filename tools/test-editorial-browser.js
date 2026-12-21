@@ -50,6 +50,7 @@ const routes=['study','train','compare','stats','deck','modal','book','chapter',
      if(route==='card-detail'){await page.getByRole('button',{name:'Увеличить карту',exact:true}).click();await page.locator('#personalZoom img').evaluate(img=>img.decode());assert(await page.locator('#personalZoom').isVisible());await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.locator('#personalZoom').waitFor({state:'detached'});assert.equal(await page.locator('#personalZoom').count(),0);}
      if(route==='train')assert(await page.locator('#showTrainingAnswer').isVisible());
      if(route==='modal'){
+      assert.equal(await page.locator('#modalBody a[href]').count(),0,'Atlas meanings stay on this page');
       assert.equal(await page.locator('.sheet').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(250, 247, 240)');
       const sheet=await page.locator('.sheet').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));assert(sheet.scroll<=sheet.width,engineName+' modal overflow');
      }
@@ -63,6 +64,28 @@ const routes=['study','train','compare','stats','deck','modal','book','chapter',
        await page.evaluate(()=>window.scrollTo(0,0));
       }
       await page.screenshot({path:path.join(out,`${engineName}-${width}-${route}.png`)});
+     }
+     if(['reading','daily','manual'].includes(route)){
+      const back=page.getByRole('button',{name:'Назад к раскладам',exact:true});
+      assert(await back.isVisible());
+      const count=await page.evaluate(()=>State.history.length);
+      if(route==='reading'){
+       const url=page.url();
+       await page.getByRole('button',{name:'Значение карты',exact:true}).first().click();
+       await page.locator('[aria-controls="fullCardMeanings"]').click();
+       const meanings=page.locator('#fullCardMeanings');
+       assert(await meanings.isVisible());
+       assert.match(await meanings.textContent(),/Прямое положение/);
+       assert.match(await meanings.textContent(),/Перевёрнутое положение/);
+       assert.equal(await page.locator('#modalBody a[href]').count(),0);
+       await page.locator('.sheet-close').click();
+       assert.equal(page.url(),url);
+      }
+      await back.click();
+      await page.locator('#layoutSearch').waitFor();
+      assert.equal(await page.locator('.layout-tile').count(),20);
+      assert.equal(await page.evaluate(()=>State.history.length),count);
+      assert(await back.isHidden());
      }
     }
     await page.evaluate(async()=>{await Book.open('13',1);await Author.open('lessons','1');App.showHome();});

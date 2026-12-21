@@ -54,7 +54,7 @@ window.Academy = {
         <button onclick="Academy.stats()"><strong>Мой дневник в цифрах</strong><span>Карты и масти за выбранный период</span></button>
         <button onclick="App.showDeck()"><strong>Атлас карт</strong><span>Поиск, символы, личные ассоциации</span></button></div>
         <h3>Короткие уроки</h3>${this.lessons().map(([title,body])=>`<details class="lesson"><summary>${this.e(title)}</summary><p>${this.e(body)}</p></details>`).join('')}
-        <p class="source-note">Учебные тексты Polkas Tarot. Ориентиры: <a href="https://www.learntarot.com/course.htm" target="_blank" rel="noopener noreferrer">курс Joan Bunning</a> и <a href="https://sacred-texts.com/tarot/pkt/index.htm" target="_blank" rel="noopener noreferrer">Уэйт</a>. Значения относятся к традиции Райдера — Уэйта — Смит.</p>`;
+        <p class="source-note">Учебные тексты Polkas Tarot. В основе уроков — курс Джоан Баннинг и работы Артура Эдварда Уэйта. Значения относятся к традиции Райдера — Уэйта — Смит.</p>`;
     },
     lessons() { return [
         ['Как задать вопрос','Начните с того, что зависит от вас: «Что мне стоит учесть?», «Какой ресурс поможет?». Запишите факты отдельно от предположений. Один ясный вопрос удобнее нескольких несвязанных.'],
@@ -95,11 +95,11 @@ window.Academy = {
         const panel=document.createElement('section');panel.className='card-study';
         panel.innerHTML=`<div class="keyword-row">${this.keys(c).map(k=>`<span>${this.e(k)}</span>`).join('')}</div><p class="card-brief">${this.e(this.summary(c))}</p>
         <button class="text-btn" aria-expanded="false" aria-controls="fullCardMeanings" onclick="Academy.toggleMeanings(this)">Подробнее: все значения</button>
-        ${k?`<h3>Детали изображения</h3><div class="symbol-list">${k.symbols.map(s=>`<details><summary>${this.e(s.name)}</summary><p>${this.e(s.text)}</p></details>`).join('')}</div><p>${this.e(k.prompt)}</p><p class="source-note">${this.e(k.editorial)} <a href="${k.source}" target="_blank" rel="noopener noreferrer">${this.e(k.sourceLabel)}</a></p>`:''}
+        ${k?`<h3>Детали изображения</h3><div class="symbol-list">${k.symbols.map(s=>`<details><summary>${this.e(s.name)}</summary><p>${this.e(s.text)}</p></details>`).join('')}</div><p>${this.e(k.prompt)}</p><p class="source-note">${this.e(k.editorial)} А. Э. Уэйт, «Иллюстрированный ключ к Таро».</p>`:''}
         <label for="personalCardNote">Мои ассоциации с картой</label><textarea id="personalCardNote" class="academy-input" rows="3" maxlength="10000" placeholder="Образ, чувство, случай из жизни" oninput="Academy.saveCardNote()">${this.e(this.state.notes[c.code]||'')}</textarea><p id="cardNoteStatus" role="status"></p>`;
-        body.insertBefore(panel,meanings.parentElement===body?meanings:body.firstChild);
-        // Put study material after the visual header inside the detail container.
-        const header=body.querySelector('.modal-card-header');if(header)header.after(panel);
+        // Keep both orientations next to their toggle, ahead of notes and study links.
+        meanings.before(panel);
+        panel.querySelector('[aria-controls="fullCardMeanings"]').after(meanings);
     },
     toggleMeanings(button) {const el=document.getElementById('fullCardMeanings');el.hidden=!el.hidden;button.setAttribute('aria-expanded',String(!el.hidden));button.textContent=el.hidden?'Подробнее: все значения':'Свернуть подробные значения';},
     saveCardNote() {
