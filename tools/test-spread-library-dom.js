@@ -61,6 +61,16 @@ async function mount({hash='#layouts=horseshoe',fail=0,denied=false,deckError=fa
   const lastQuestion=w.State.history[0].question;
   $('.layout-reading-guide>.text-btn').click();await until(()=>$('#layoutQuestion'));
   assert.equal($('#layoutQuestion').value,lastQuestion,'Guide reached from a personal reading retains its question');
+  const lastId=w.State.history[0].id;
+  $('#readingReturn').click();assert.equal(w.Journal.currentId,lastId);
+  assert.equal(w.State.history.length,20,'Returning from a guide does not draw again');
+  w.Journal.showManual();$('#manualSpread').value='threecards';w.Journal.manualFields();
+  const first=$('#manualCard0'),second=$('#manualCard1');
+  first.selectedIndex=1;first.dispatchEvent(new w.Event('change'));
+  assert(second.options[1].disabled);assert(!first.options[1].disabled);
+  w.Journal.submitManual();assert.equal(w.document.activeElement,second);
+  first.selectedIndex=0;first.dispatchEvent(new w.Event('change'));
+  assert(!second.options[1].disabled);
   for(const item of items.filter(s=>s.added)){
    await lib.open(item.key);$('[data-question="1"]').click();assert.equal($('#layoutQuestion').value,item.questions[1]);
    const before=w.State.history.length;$('#layoutManual').click();

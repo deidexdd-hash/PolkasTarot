@@ -27,7 +27,7 @@ window.UI = {
                                      alt="${item.name}" 
                                      class="card-img"
                                      loading="lazy"
-                                     onerror="this.src='img/cards/card_back.jpg'; console.error('Изображение не найдено:', '${imgPath}');">
+                                     onerror="this.onerror=null; this.src='img/cards/card_back.jpg';">
                             </div>
                         </div>
                     </div>

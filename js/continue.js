@@ -42,10 +42,32 @@ window.ContinuePractice = {
         const links = Personal.actions(section);
         links.append(Personal.button('Моя библиотека', () => Personal.hub()), Personal.button('Избранное', () => Personal.hub(true)));
     },
-    openReading(id) {
+    // The reader creates its shell synchronously, then loads its own content.
+    // Keep the return action outside that content so late responses cannot erase it.
+    visit(open) {
+        if (!document.querySelector('.reading-editor')) return open();
+        const id = Journal.currentId, link = App.readLink();
+        const {mode, step} = Personal;
+        const result = open();
+        const root = document.getElementById('bookContent');
+        if (root) {
+            const resume = Personal.button('← К моему раскладу', () => {
+                if (!this.openReading(id, link)) return;
+                Personal.step = step;
+                Personal.view(mode);
+                const title = document.querySelector('.spread-main-title');
+                title?.setAttribute('tabindex', '-1');
+                title?.focus({preventScroll:true});
+            });
+            resume.id = 'readingReturn';
+            root.before(resume);
+        }
+        return result;
+    },
+    openReading(id, link = null) {
         const index = State.history.findIndex(item => item.id === id && this.valid(item) && !item.bookPractice);
         if (index < 0) return false;
-        Journal.open(index);
+        Journal.open(index, link);
         return true;
     },
     async start(code) {

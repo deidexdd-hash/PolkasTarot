@@ -21,6 +21,7 @@ window.App = {
         if (!this.deckReady()) return;
         try {
             this.setView("deck");
+            this.setLink(null);
             UI.renderDeckGallery();
             this.scrollToResults();
         } catch (error) {
@@ -36,7 +37,7 @@ window.App = {
         if (!this.deckReady()) return;
         if (spreadKey === 'daily' && !options && window.Daily) return Daily.open();
         try {
-            const config = Spreads.types[spreadKey];
+            const config = Object.hasOwn(Spreads.types, spreadKey) && Spreads.types[spreadKey];
             if (!config) {
                 console.error(`Расклад "${spreadKey}" не найден`);
                 return;
@@ -120,7 +121,7 @@ window.App = {
 
             // Ссылка держится в hash: он не уходит на сервер, то есть вопрос
             // остаётся между человеком и тем, кому он сам дал ссылку.
-            this.setLink(question && !opts.manualCards ? { question, day, spreadKey, reversals } : null);
+            this.setLink(question && !opts.manualCards ? { question, day, spreadKey, reversals } : null, session.id);
             UI.renderHistory();
             
             // Скроллим к результатам
@@ -140,7 +141,7 @@ window.App = {
     },
 
     /** Записывает расклад в адресную строку (или убирает оттуда). */
-    setLink(state) {
+    setLink(state, readingId = null) {
         const hash = state
             ? '#' + new URLSearchParams({
                 s: state.spreadKey, d: state.day, q: state.question, r: state.reversals === false ? '0' : '1'
@@ -151,7 +152,9 @@ window.App = {
         // «назад» уводит со страницы, а не отматывает расклады по одному.
         try {
             if (typeof history !== 'undefined' && history.replaceState) {
-                history.replaceState(null, '', hash || location.pathname + location.search);
+                // The local snapshot belongs to this browser entry only, never to a shared URL.
+                const entry = readingId ? { readingId, hash } : null;
+                history.replaceState(entry, '', hash || location.pathname + location.search);
                 return;
             }
         } catch (e) {
@@ -172,7 +175,7 @@ window.App = {
         if (!raw) return null;
         const p = new URLSearchParams(raw);
         const spreadKey = p.get('s');
-        if (!spreadKey || !Spreads.types[spreadKey]) return null;
+        if (!spreadKey || !Object.hasOwn(Spreads.types, spreadKey)) return null;
         return {
             spreadKey,
             question: (p.get('q') || '').slice(0, 200),
@@ -214,9 +217,17 @@ window.App = {
      */
     clearHistory() {
         if (confirm('Вы уверены, что хотите очистить всю историю сеансов?')) {
+            const previous = State.history;
             State.history = [];
-            HistoryStore.save();
+            if (!HistoryStore.save({clear:true})) {
+                State.history = previous;
+                Journal.status('Не удалось очистить дневник. Записи оставлены без изменений.');
+                return;
+            }
+            Journal.currentId = null;
             UI.renderHistory();
+            window.ContinuePractice?.home();
+            Journal.status('Дневник очищен.');
         }
     },
 
@@ -224,15 +235,10 @@ window.App = {
      * Скроллинг к результатам
      */
     scrollToResults() {
-        setTimeout(() => {
-            const spreadContainer = document.getElementById('spread-container');
-            if (spreadContainer) {
-                spreadContainer.scrollIntoView({ 
-                    behavior: 'smooth', 
-                    block: 'start' 
-                });
-            }
-        }, 300);
+        // The view is already rendered. A delayed scroll can land on another page.
+        document.getElementById('spread-container')?.scrollIntoView?.({
+            behavior: 'instant', block: 'start'
+        });
     },
 
     /**
@@ -273,9 +279,17 @@ window.App = {
             return;
         }
 
-        // Пришли по ссылке на расклад — сразу его и показываем.
+        // Reload reopens this tab's snapshot. A link opened elsewhere still draws
+        // from the shared question and never looks up someone else's notes.
         const link = this.readLink();
-        if (link) {
+        const entry = window.history?.state;
+        const index = entry?.readingId && entry.hash === location.hash
+            ? State.history.findIndex(item => item.id === entry.readingId &&
+                !item.bookPractice && Journal.validate(item))
+            : -1;
+        if (index >= 0) {
+            Journal.open(index, link);
+        } else if (link) {
             this.doSpread(link.spreadKey, { question: link.question, day: link.day, reversals: link.reversals });
             const field = document.getElementById('questionInput');
             if (field) field.value = link.question;

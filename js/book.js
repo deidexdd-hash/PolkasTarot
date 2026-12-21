@@ -25,10 +25,10 @@ window.Book = {
         this.filter('');this.focus();
     },
     filter(query){
-        const q=query.trim().toLocaleLowerCase('ru');let part='';let found=0;
+        const q=Utils.searchText(query);let part='';let found=0;
         document.getElementById('bookContents').innerHTML=this.data.chapters.map(c=>{
-            const hit=c.blocks.findIndex(b=>b.text.toLocaleLowerCase('ru').includes(q));
-            if(q&&!c.title.toLocaleLowerCase('ru').includes(q)&&hit<0)return '';
+            const hit=c.blocks.findIndex(b=>Utils.searchText(b.text).includes(q));
+            if(q&&!Utils.searchText(c.title).includes(q)&&hit<0)return '';
             found++;const heading=part!==c.part?(part=c.part,`<h3 class="book-part">${this.e(part||'Начало')}</h3>`):'';
             return `${heading}<button class="book-row" onclick="Book.chapter('${c.id}',${q?Math.max(0,hit):0})"><span>${/^\d+$/.test(c.id)?c.id.padStart(2,'0'):'•'}</span><span><strong>${this.e(c.title)}</strong>${q&&hit>=0?`<small>${this.e(c.blocks[hit].text.slice(0,170))}…</small>`:''}</span><span aria-hidden="true">↗</span></button>`;
         }).join('')||'<p>Совпадений нет. Попробуйте другое слово.</p>';
@@ -40,7 +40,10 @@ window.Book = {
         document.getElementById('bookContent').innerHTML=`<div class="book-controls"><button class="text-btn" onclick="Book.contents()">← Содержание</button><label>Текст <select aria-label="Размер текста книги" onchange="Book.resize(this.value)">${[17,19,22].map(s=>`<option value="${s}" ${s===this.position.size?'selected':''}>${s===17?'Обычный':s===19?'Крупный':'Очень крупный'}</option>`).join('')}</select></label></div><p class="eyebrow">${this.e(c.part||'КАРТА КАК ЗЕРКАЛО')}</p><h2 tabindex="-1" class="book-title">${this.e(c.title)}</h2><p class="book-meta">${Math.max(1,Math.ceil(c.blocks.map(b=>b.text).join(' ').split(/\s+/).length/180))} мин чтения</p><article class="book-prose" style="--book-size:${this.position.size}px">${c.blocks.map((b,i)=>`<${b.type==='heading'?'h3':'p'} id="book-p-${i}" data-book-block="${i}">${this.e(b.text)}${b.card?` <button class="text-btn book-card-link" onclick="Academy.detail('${b.card}')">Посмотреть карту ↗</button>`:''}</${b.type==='heading'?'h3':'p'}>`).join('')}</article><div class="book-actions"><button class="primary-button" onclick="Book.practice()">Перейти к практике</button>${/^\d+$/.test(c.id)?`<button class="text-btn" onclick="Author.open('lessons','${c.id}')">Урок и задание к главе</button>`:''}<button class="text-btn" onclick="Book.mark()">Запомнить это место</button></div><p id="bookStatus" role="status">${saved?'Место чтения сохраняется на этом устройстве.':'Место чтения не сохранено: хранилище недоступно.'}</p><nav class="book-pagination" aria-label="Главы книги">${n?`<button class="text-btn" onclick="Book.chapter('${this.data.chapters[n-1].id}')">← Предыдущая глава</button>`:'<span></span>'}${n<this.data.chapters.length-1?`<button class="text-btn" onclick="Book.chapter('${this.data.chapters[n+1].id}')">Следующая глава →</button>`:''}</nav><details class="book-sources"><summary>Источники к книге</summary>${this.data.sources.map(s=>`<p>${this.e(s.text)} ${s.url?`<a href="${this.e(s.url)}" target="_blank" rel="noopener noreferrer">Источник</a>`:''}</p>`).join('')}</details>`;
         this.focus(block===0?undefined:block);
     },
-    focus(block){const el=document.querySelector(block===undefined?'.book-title':`#book-p-${block}`)||document.querySelector('.book-title');if(el){el.setAttribute('tabindex','-1');el.focus({preventScroll:true});el.scrollIntoView({block:'start',behavior:'instant'});}},
+    focus(block){const el=document.querySelector(block===undefined?'.book-title':`#book-p-${block}`)||document.querySelector('.book-title');if(el){el.setAttribute('tabindex','-1');el.focus({preventScroll:true});
+            // Keep the back controls above the heading in view, except on a bookmarked paragraph.
+            const target=block===undefined ? document.getElementById('spread-container') : el;
+            target?.scrollIntoView?.({block:'start',behavior:'instant'});}},
     resize(value){this.position.size=[17,19,22].includes(Number(value))?Number(value):19;document.querySelector('.book-prose').style.setProperty('--book-size',this.position.size+'px');this.persist();},
     mark(){this.track();const el=document.getElementById('bookStatus');if(el)el.textContent=this.persist()?'Место чтения сохранено.':'Не удалось сохранить место чтения на устройстве.';},
     track(){if(!document.querySelector('.book-prose')||!this.current||document.getElementById('cardModal')?.classList.contains('active'))return;const blocks=[...document.querySelectorAll('[data-book-block]')];const b=blocks.find(p=>p.getBoundingClientRect().bottom>120);if(b){this.position.block=Number(b.dataset.bookBlock);this.persist();this.route(this.current.id,this.position.block);}},
@@ -74,9 +77,9 @@ window.Book = {
     }
 };
 const bookJournalOpen=Journal.open.bind(Journal);
-Journal.open=function(index){const item=State.history[index];if(item?.bookPractice===true&&this.validate(item)){Book.practice(item.id);return;}bookJournalOpen(index);};
+Journal.open=function(index,link){const item=State.history[index];if(item?.bookPractice===true&&this.validate(item)){Book.practice(item.id);return;}bookJournalOpen(index,link);};
 const bookEnrich=Academy.enrich.bind(Academy);
-Academy.enrich=function(c){bookEnrich(c);const panel=document.querySelector('.card-study');if(panel){const b=document.createElement('button');b.className='book-card-entry text-btn';b.textContent='Карта как зеркало · читать в книге ↗';b.onclick=()=>Book.forCard(c.code);panel.appendChild(b);const full=document.createElement('button');full.className='book-card-entry text-btn';full.textContent='Авторское описание и упражнение ↗';full.onclick=()=>Author.open('cards',c.code);panel.appendChild(full);}};
+Academy.enrich=function(c){bookEnrich(c);const panel=document.querySelector('.card-study');if(panel){const b=document.createElement('button');b.className='book-card-entry text-btn';b.textContent='Карта как зеркало · читать в книге ↗';b.onclick=()=>ContinuePractice.visit(()=>Book.forCard(c.code));panel.appendChild(b);const full=document.createElement('button');full.className='book-card-entry text-btn';full.textContent='Авторское описание и упражнение ↗';full.onclick=()=>ContinuePractice.visit(()=>Author.open('cards',c.code));panel.appendChild(full);}};
 Book.read();
 let bookScrollTimer;
 window.addEventListener('scroll',()=>{clearTimeout(bookScrollTimer);bookScrollTimer=setTimeout(()=>Book.track(),180);},{passive:true});

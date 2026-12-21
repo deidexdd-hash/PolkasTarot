@@ -104,5 +104,9 @@ window.Utils = (() => {
     return date.toLocaleString('ru-RU');
   }
 
-  return { shuffle, randomInt, formatDate, hashSeed, seededRng };
+  function searchText(value) {
+    return String(value).trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
+  }
+
+  return { shuffle, randomInt, formatDate, hashSeed, seededRng, searchText };
 })();
