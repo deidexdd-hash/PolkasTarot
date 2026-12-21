@@ -56,8 +56,7 @@ const routes=['study','train','compare','stats','deck','modal','book','chapter',
      }
      for(const field of await page.locator('#spread-container input:not([type=checkbox]),#spread-container textarea,#spread-container select').all())if(await field.isVisible())assert(parseFloat(await field.evaluate(el=>getComputedStyle(el).fontSize))>=16,engineName+' '+route+' readable input');
      if([390,1440].includes(width)&&['study','deck','modal','book','chapter','cards','layouts','reading','daily','journal','library','course','lesson','step','list','linked-practice','creator'].includes(route)){
-      // App.scrollToResults schedules its scroll after 300 ms; let it settle before capture.
-      await page.waitForTimeout(350);
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
       if(route!=='modal'){
        const images=page.locator(selector+' img, .editorial-tile-photo img');
        for(const img of await images.all()){await img.evaluate(async el=>{el.loading='eager';await el.decode();});await img.scrollIntoViewIfNeeded();}
@@ -96,6 +95,22 @@ const routes=['study','train','compare','stats','deck','modal','book','chapter',
     if([390,1440].includes(width))await page.screenshot({path:path.join(out,`${engineName}-${width}-continue-home.png`)});
     console.log('PASS '+engineName+' '+width+': '+routes.length+' interiors, light theme in dark OS mode, photos, controls, text and overflow');
    }
+   // A reload restores only this browser entry. The URL remains shareable without diary data.
+   await page.evaluate(()=>App.doSpread('threecards',{question:'Какой следующий шаг?'}));
+   await page.locator('#readingNotes').fill('Личная заметка');
+   await page.locator('#followUpNote').fill('Вечером');
+   const snapshot=()=>page.evaluate(()=>[location.hash,Journal.currentId,State.history.length,State.history[0].cards.map(c=>c.cardId)]);
+   const before=await snapshot();
+   assert(!before[0].includes(before[1]));
+   await page.reload();await page.locator('#readingNotes').waitFor();
+   assert.deepEqual(await snapshot(),before);
+   assert.equal(await page.locator('#readingNotes').inputValue(),'Личная заметка');
+   assert.equal(await page.locator('#followUpNote').inputValue(),'Вечером');
+   assert(await page.locator('.spread-asked button').isVisible());
+   await page.evaluate(()=>App.showDeck());
+   assert.equal(await page.evaluate(()=>location.hash),'');
+   await page.locator('#cardSearch').fill('Четвёрка');
+   assert.equal(await page.locator('.atlas-card').count(),4);
    assert.deepEqual(errors,[]);
   }finally{await browser.close();}
  }

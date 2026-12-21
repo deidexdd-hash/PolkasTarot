@@ -167,7 +167,7 @@ UI.renderSpread = function(title, cards, config, meta) {
     button.onclick = () => {
         const record = State.history.find(s => s.id === Journal.currentId && s.spreadKey === config.key);
         if (record) SpreadLibrary.questions[config.key] = record.question || '';
-        SpreadLibrary.open(config.key);
+        ContinuePractice.visit(() => SpreadLibrary.open(config.key));
     };
     banner.appendChild(button); table.before(banner);
     SpreadLibrary.annotate(config, table, Array.from(root.querySelectorAll('.info-block')), banner);

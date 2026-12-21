@@ -19,15 +19,15 @@ window.Journal = {
         if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,this.safe(v)]));
         return value;
     },
-    open(index) {
+    open(index, link = null) {
         const item = State.history[index];
         if (!item || item.schemaVersion !== 2) return;
         if (!this.validate(item)) { this.status('Эта запись повреждена и не может быть открыта.'); return; }
         App.setView(item.spreadKey);
-        App.setLink(null);
+        App.setLink(link, item.id);
         document.getElementById('questionInput').value = item.question || '';
         const config = {...item.config, title:UI.escape(item.config.title), description:UI.escape(item.config.description || '')};
-        UI.renderSpread(UI.escape(item.spreadName), this.safe(item.cards), config, {});
+        UI.renderSpread(UI.escape(item.spreadName), this.safe(item.cards), config, link || {});
         this.showEditor(item, null);
         App.scrollToResults();
     },
@@ -74,7 +74,7 @@ window.Journal = {
         if (item?.bookPractice != null && typeof item.bookPractice !== 'boolean') return false;
         if (item?.bookPractice === true && (!/^(prologue|epilogue|[1-9]|[12]\d|3[0-4])$/.test(item.bookChapter || '') || item.spreadKey !== 'daily' || item.cards?.length !== 1)) return false;
         if (item?.dailyPractice != null && typeof item.dailyPractice !== 'boolean') return false;
-        if (!item || item.schemaVersion !== 2 || typeof item.id !== 'string' || item.id.length > 100 || !Spreads.types[item.spreadKey]) return false;
+        if (!item || item.schemaVersion !== 2 || typeof item.id !== 'string' || !item.id || item.id.length > 100 || typeof item.spreadKey !== 'string' || !Object.hasOwn(Spreads.types, item.spreadKey)) return false;
         if (!Array.isArray(item.cards) || item.cards.length < 1 || item.cards.length > 12) return false;
         if (item.sourceReadingId != null && (typeof item.sourceReadingId !== 'string' || item.sourceReadingId.length > 100 || item.sourceReadingId === item.id)) return false;
         const cfg = item.config;
@@ -111,7 +111,7 @@ window.Journal = {
             const previous = State.history;
             State.history = next;
             if (!HistoryStore.save()) { State.history = previous; throw new Error('Не удалось сохранить импорт. Ваш дневник не изменён'); }
-            UI.renderHistory(); this.status(`Добавлено записей: ${additions.length}. Существующие записи не заменялись.`);
+            UI.renderHistory(); window.ContinuePractice?.home(); this.status(`Добавлено записей: ${additions.length}. Существующие записи не заменялись.`);
         } catch (e) { this.status('Импорт не выполнен: ' + e.message); }
         finally { input.value = ''; }
     },
@@ -125,21 +125,39 @@ window.Journal = {
     },
     manualFields() {
         const key = document.getElementById('manualSpread').value, cfg = Spreads.types[key];
+        document.getElementById('manualError').textContent = '';
         const options = '<option value="">Выберите карту</option>' + this.cards().map(c=>`<option value="${UI.escape(c.code)}">${UI.escape(c.name)}</option>`).join('');
-        document.getElementById('manualPositions').innerHTML = cfg.labels.map((label,i)=>`<fieldset><legend>${i+1}. ${UI.escape(label)}</legend><select id="manualCard${i}" aria-label="${UI.escape(label)}">${options}</select><label><input id="manualReverse${i}" type="checkbox"> Перевёрнутая</label></fieldset>`).join('');
+        document.getElementById('manualPositions').innerHTML = cfg.labels.map((label,i)=>`<fieldset><legend>${i+1}. ${UI.escape(label)}</legend><select id="manualCard${i}" onchange="Journal.updateChoices()" aria-label="${UI.escape(label)}">${options}</select><label><input id="manualReverse${i}" type="checkbox"> Перевёрнутая</label></fieldset>`).join('');
+    },
+    updateChoices() {
+        const fields = [...document.querySelectorAll('#manualPositions select')];
+        const used = new Set(fields.map(field => field.value).filter(Boolean));
+        for (const field of fields) {
+            for (const option of field.options) {
+                option.disabled = option.value !== field.value && used.has(option.value);
+            }
+        }
+        document.getElementById('manualError').textContent = '';
     },
     submitManual() {
         const key = document.getElementById('manualSpread').value, cfg = Spreads.types[key];
         const cards = cfg.labels.map((_,i)=> {const c=this.cards().find(c=>c.code===document.getElementById(`manualCard${i}`).value);return c ? {...c,reversed:document.getElementById(`manualReverse${i}`).checked} : null;});
-        if (!this.validManual(cards,cfg.count)) {document.getElementById('manualError').textContent='Выберите карту в каждой позиции. Карты не должны повторяться.'; return;}
+        if (!this.validManual(cards,cfg.count)) {
+            const index = cards.findIndex((card, i) => !card || cards.findIndex(c => c?.code === card.code) !== i);
+            document.getElementById('manualError').textContent = cards[index]
+                ? 'Эта карта уже выбрана. Укажите другую для позиции ' + (index + 1) + '.'
+                : 'Выберите карту для позиции ' + (index + 1) + ' из ' + cfg.count + '.';
+            document.getElementById('manualCard' + index)?.focus();
+            return;
+        }
         App.doSpread(key,{manualCards:cards,question:document.getElementById('manualQuestion')?.value || ''});
     }
 };
 UI.renderHistory = function() {
     const list = document.getElementById('historyList'); if (!list) return;
-    const query = (document.getElementById('journalSearch')?.value || '').toLocaleLowerCase();
+    const query = Utils.searchText(document.getElementById('journalSearch')?.value || '');
     const favorite = document.getElementById('favoritesOnly')?.checked;
     const items = State.history.map((item,index)=>({item,index})).filter(({item})=>(!favorite || item.favorite) &&
-        [item.question,item.notes,item.firstLook,item.followUp,item.moodBefore,item.moodAfter,item.tags,item.spreadName,item.name,...(Array.isArray(item.cards)?item.cards.map(c=>c.name):[])].join(' ').toLocaleLowerCase().includes(query));
+        Utils.searchText([item.question,item.notes,item.firstLook,item.followUp,item.moodBefore,item.moodAfter,item.tags,item.spreadName,item.name,...(Array.isArray(item.cards)?item.cards.map(c=>c?.name):[])].join(' ')).includes(query));
     list.innerHTML = items.length ? items.map(({item,index})=>`<li class="journal-row"><div class="row-body"><span class="row-title">${item.favorite ? '★ ' : ''}${this.escape(item.spreadName || 'Расклад')}</span><span class="row-note">${this.escape(item.question || item.name || '')}</span><small>${this.escape(item.date || '')}${item.tags ? ' · '+this.escape(item.tags) : ''}</small>${item.schemaVersion !== 2 ? '<small>Старая запись — полный расклад не сохранялся</small>' : ''}</div>${item.schemaVersion === 2 ? `<button class="text-btn" onclick="Journal.open(${index})">Открыть</button>` : ''}</li>`).join('') : '<li class="empty-msg">'+(query || favorite ? 'Записей не найдено' : 'Здесь появятся ваши расклады')+'</li>';
 };

@@ -73,9 +73,9 @@ window.Academy = {
         this.filterCards();
     },
     searchCards(query,filter) {
-        const q=String(query).toLocaleLowerCase('ru').trim();
+        const q=Utils.searchText(query);
         return this.all().filter(c=>(filter==='all'||c.arcana===filter||c.suit===filter) &&
-            [c.name,this.summary(c),...this.keys(c),...(TarotKnowledge[c.code]?.symbols || []).map(s=>s.name+' '+s.text),this.state.notes[c.code]||''].join(' ').toLocaleLowerCase('ru').includes(q));
+            Utils.searchText([c.name,this.summary(c),...this.keys(c),...(TarotKnowledge[c.code]?.symbols || []).map(s=>s.name+' '+s.text),this.state.notes[c.code]||''].join(' ')).includes(q));
     },
     filterCards(filter) {
         if(filter)this.filter=filter;
@@ -158,7 +158,7 @@ window.Academy = {
             const time=Date.parse(item.createdAt);
             if(days && (!Number.isFinite(time)||time<now-days*86400000||time>now))continue;
             sessions++;
-            for(const entry of item.cards){const c=this.card(entry.cardId);if(!c)continue;total++;if(entry.orientation==='reversed')reversed++;counts[c.code]=(counts[c.code]||0)+1;suits[c.arcana==='major'?'major':c.suit]++;}
+            for(const entry of item.cards){const c=this.card(entry?.cardId);if(!c)continue;total++;if(entry.orientation==='reversed')reversed++;counts[c.code]=(counts[c.code]||0)+1;suits[c.arcana==='major'?'major':c.suit]++;}
         }
         return {sessions,total,reversed,excluded,counts,suits};
     },

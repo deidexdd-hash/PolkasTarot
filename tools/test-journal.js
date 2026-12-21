@@ -56,5 +56,10 @@ get('journalSearch').value='NO MATCH';ctx.UI.renderHistory();assert(get('history
  denied=true;assert.equal(ctx.HistoryStore.save(),false);
  const extra=JSON.parse(exported);extra.readings[0].id='new-reading';input.files[0].text=async()=>JSON.stringify(extra);
  await ctx.Journal.importData(input);assert.equal(ctx.State.history.length,count,'Failed import must roll back');
+ ctx.confirm=()=>true;ctx.App.clearHistory();assert.equal(ctx.State.history.length,count,'Failed clear must roll back');
+ denied=false;
+ storage.set('tarot-history-v2','{invalid');ctx.HistoryStore.load();
+ assert.equal(ctx.HistoryStore.save(),false);assert.equal(storage.get('tarot-history-v2'),'{invalid');
+ ctx.App.clearHistory();assert.equal(ctx.State.history.length,0);assert.equal(storage.get('tarot-history-v2'),'[]');
  console.log('PASS: ' + Object.keys(ctx.Spreads.types).length + ' spreads; exact snapshot restoration; legacy backup; notes/favorites; manual orientation and duplicates; search; import round-trip/deduplication/rejection/rollback; storage failure');
 })().catch(e=>{console.error(e);process.exitCode=1});
