@@ -75,7 +75,8 @@ window.Academy = {
     searchCards(query,filter) {
         const q=Utils.searchText(query);
         return this.all().filter(c=>(filter==='all'||c.arcana===filter||c.suit===filter) &&
-            Utils.searchText([c.name,this.summary(c),...this.keys(c),...(TarotKnowledge[c.code]?.symbols || []).map(s=>s.name+' '+s.text),this.state.notes[c.code]||''].join(' ')).includes(q));
+            Utils.searchText([c.name,window.ArcanaGuide?.[c.code]?.alias,window.ArcanaGuide?.[c.code]?.direct,
+                window.ArcanaGuide?.[c.code]?.reversed,this.summary(c),...this.keys(c),...(TarotKnowledge[c.code]?.symbols || []).map(s=>s.name+' '+s.text),this.state.notes[c.code]||''].join(' ')).includes(q));
     },
     filterCards(filter) {
         if(filter)this.filter=filter;
@@ -85,7 +86,26 @@ window.Academy = {
         document.querySelectorAll('[data-filter]').forEach(b=>{const active=b.dataset.filter===this.filter;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
     },
     grid(cards) { return `<div class="deck-grid">${cards.map(c=>`<button class="deck-card atlas-card" onclick="Academy.detail('${c.code}')"><span class="deck-card-image"><img src="${this.e(c.img)}" alt="${this.e(c.name)}" loading="lazy"></span><span class="deck-card-name">${this.e(c.name)}</span></button>`).join('')}</div>`; },
-    detail(code) {const c=this.card(code);if(c)UI.showCardDetail(c.name);},
+    detail(code, orientation) {
+        const c=this.card(code);
+        if(!c)return;
+        UI.showCardDetail(c.name);
+        if(orientation!=='direct' && orientation!=='reversed')return;
+        const current=document.querySelector(`#modalBody [data-arcana-side="${orientation}"]`);
+        if(!current)return;
+        current.classList.add('is-drawn');
+        current.querySelector('strong').append(' · в раскладе');
+        current.parentElement.prepend(current);
+    },
+    brief(c) {
+        const entry=window.ArcanaGuide?.[c.code];
+        if(!entry)return `<p class="card-brief">${this.e(this.summary(c))}</p>`;
+        return `<div class="arcana-brief">
+            <div data-arcana-side="direct"><strong>Прямое положение</strong><p>${this.e(entry.direct)}</p></div>
+            <div data-arcana-side="reversed"><strong>Перевёрнутое положение</strong><p>${this.e(entry.reversed)}</p></div>
+            <small>По материалам arhangel.ru · пересказ Polkas Tarot</small>
+        </div>`;
+    },
     enrich(c) {
         this.currentCode=c.code;
         const k=TarotKnowledge[c.code], body=document.getElementById('modalBody'), meanings=body.querySelector('.modal-meanings');
@@ -93,9 +113,9 @@ window.Academy = {
         meanings.id='fullCardMeanings'; meanings.hidden=true;
         // Replace old unverified symbolism in the visible expanded meanings.
         const panel=document.createElement('section');panel.className='card-study';
-        panel.innerHTML=`<div class="keyword-row">${this.keys(c).map(k=>`<span>${this.e(k)}</span>`).join('')}</div><p class="card-brief">${this.e(this.summary(c))}</p>
+        panel.innerHTML=`<div class="keyword-row">${this.keys(c).map(k=>`<span>${this.e(k)}</span>`).join('')}</div>${this.brief(c)}
         <button class="text-btn" aria-expanded="false" aria-controls="fullCardMeanings" onclick="Academy.toggleMeanings(this)">Подробнее: все значения</button>
-        ${k?`<h3>Детали изображения</h3><div class="symbol-list">${k.symbols.map(s=>`<details><summary>${this.e(s.name)}</summary><p>${this.e(s.text)}</p></details>`).join('')}</div><p>${this.e(k.prompt)}</p><p class="source-note">${this.e(k.editorial)} А. Э. Уэйт, «Иллюстрированный ключ к Таро».</p>`:''}
+        ${k?`<h3>Детали изображения</h3>${window.ArcanaGuide?.[c.code]?`<p class="card-brief">${this.e(k.summary)}</p>`:''}<div class="symbol-list">${k.symbols.map(s=>`<details><summary>${this.e(s.name)}</summary><p>${this.e(s.text)}</p></details>`).join('')}</div><p>${this.e(k.prompt)}</p><p class="source-note">${this.e(k.editorial)} А. Э. Уэйт, «Иллюстрированный ключ к Таро».</p>`:''}
         <label for="personalCardNote">Мои ассоциации с картой</label><textarea id="personalCardNote" class="academy-input" rows="3" maxlength="10000" placeholder="Образ, чувство, случай из жизни" oninput="Academy.saveCardNote()">${this.e(this.state.notes[c.code]||'')}</textarea><p id="cardNoteStatus" role="status"></p>`;
         // Keep both orientations next to their toggle, ahead of notes and study links.
         meanings.before(panel);
@@ -149,7 +169,7 @@ window.Academy = {
         const a=this.card(document.getElementById('compareA').value),b=this.card(document.getElementById('compareB').value),key=document.getElementById('compareContext').value;
         if(!a||!b)return;
         if(a.code===b.code){document.getElementById('comparisonResult').innerHTML='<p>Выберите две разные карты.</p>';return;}
-        document.getElementById('comparisonResult').innerHTML=`<div class="comparison-grid">${[a,b].map(c=>`<article><img src="${this.e(c.img)}" alt="${this.e(c.name)}"><h3>${this.e(c.name)}</h3><p>${this.e(this.keys(c).join(' · '))}</p><p>${this.e(key==='general'?this.summary(c):c.meanings.direct[key]||'Нет описания')}</p></article>`).join('')}</div><div class="pair-prompts"><h3>Соедините наблюдения</h3><p>${a.arcana==='major'&&b.arcana==='major'?'Оба старших аркана: сравните две большие темы опыта.':a.suit&&a.suit===b.suit?'Одна масть: чем отличаются способы проявления общей темы?':'Разные группы карт: как одна сторона опыта влияет на другую?'}</p><ol><li>Что объединяет эти изображения?</li><li>В чём тема «${this.e(this.keys(a)[0])}» поддерживает или ограничивает тему «${this.e(this.keys(b)[0])}»?</li><li>Как меняется прочтение, если поменять карты местами?</li></ol></div>`;
+        document.getElementById('comparisonResult').innerHTML=`<div class="comparison-grid">${[a,b].map(c=>`<article><img src="${this.e(c.img)}" alt="${this.e(c.name)}"><h3>${this.e(c.name)}</h3><p>${this.e(this.keys(c).join(' · '))}</p><p>${this.e(key==='general'?(window.ArcanaGuide?.[c.code]?.direct||this.summary(c)):c.meanings.direct[key]||'Нет описания')}</p></article>`).join('')}</div>${key==='general' && window.ArcanaGuide?'<p class="source-note">Общие значения по материалам arhangel.ru · пересказ Polkas Tarot</p>':''}<div class="pair-prompts"><h3>Соедините наблюдения</h3><p>${a.arcana==='major'&&b.arcana==='major'?'Оба старших аркана: сравните две большие темы опыта.':a.suit&&a.suit===b.suit?'Одна масть: чем отличаются способы проявления общей темы?':'Разные группы карт: как одна сторона опыта влияет на другую?'}</p><ol><li>Что объединяет эти изображения?</li><li>В чём тема «${this.e(this.keys(a)[0])}» поддерживает или ограничивает тему «${this.e(this.keys(b)[0])}»?</li><li>Как меняется прочтение, если поменять карты местами?</li></ol></div>`;
     },
     calculateStats(days,now=Date.now()) {
         const counts={},suits={major:0,wands:0,cups:0,swords:0,pentacles:0};let total=0,reversed=0,sessions=0,excluded=0;

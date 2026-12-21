@@ -8,9 +8,27 @@ const ctx={console:{log(){},warn(){},error(){}},crypto:require('node:crypto').we
  localStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){if(denied)throw Error('denied');storage.set(k,v);}},
  setTimeout(){},location:{hash:'',pathname:'/',search:''},history:{replaceState(a,b,url){ctx.location.hash=url.startsWith('#')?url:'';}},scrollTo(){},alert(m){throw Error(m);},confirm:()=>true};
 ctx.window=ctx;vm.createContext(ctx);
-for(const f of ['state','loader','spreads','utils','deck','history','ui','app','journal','knowledge','academy'])vm.runInContext(fs.readFileSync(path.join(root,'js',f+'.js'),'utf8'),ctx);
+for(const f of ['state','loader','spreads','utils','deck','history','ui','app','journal','arcana','knowledge','academy'])vm.runInContext(fs.readFileSync(path.join(root,'js',f+'.js'),'utf8'),ctx);
 const cards=JSON.parse(fs.readFileSync(path.join(root,'data/cards.json'))).cards;ctx.DeckLoader.fill(cards);ctx.DeckLoader.loaded=true;
 const A=ctx.Academy;
+const guide=ctx.ArcanaGuide;
+assert.deepEqual(Object.keys(guide).sort(),cards.map(c=>c.code).sort());
+assert.equal(guide['major_arcana.08'].door,15,'Strength');
+assert.equal(guide['major_arcana.11'].door,12,'Justice');
+const meanings=new Set(),doors=new Set();
+for(const c of cards){
+ const entry=guide[c.code];
+ assert(Number.isInteger(entry.door)&&entry.door>=4&&entry.door<=81);
+ doors.add(entry.door);
+ for(const side of ['direct','reversed']){
+  const text=entry[side];assert(text.length>60&&/[а-яё]/i.test(text)&&!/[<>]|https?:/i.test(text),c.code+' '+side);
+  assert(A.brief(c).includes(text));meanings.add(text);
+ }
+}
+assert.equal(doors.size,78);assert.equal(meanings.size,156);
+assert(A.searchCards('Папесса','all').some(c=>c.code==='major_arcana.02'));
+assert(A.searchCards('Туз Монет','all').some(c=>c.code==='minor_arcana.pentacles.ace'));
+assert(A.searchCards(guide['major_arcana.18'].reversed,'all').some(c=>c.code==='major_arcana.18'));
 assert.equal(Object.keys(ctx.TarotKnowledge).length,22);
 for(const c of cards.slice(0,22)){const k=ctx.TarotKnowledge[c.code];assert(k.summary&&k.prompt);assert.equal(k.symbols.length,3);assert(k.source.startsWith('https://sacred-texts.com/'));}
 assert.equal(A.searchCards('','all').length,78);assert.equal(A.searchCards('','major').length,22);assert.equal(A.searchCards('','cups').length,14);
@@ -23,7 +41,10 @@ assert.notEqual(A.nextTraining().code,initial.code);A.train=train;
 let render;ctx.UI.renderSpread=(title,cards,cfg)=>{render={title,cards,cfg};};ctx.Journal.showEditor=()=>{};
 A.state.settings.reversals=false;ctx.App.doSpread('year',{question:'Проверка',day:'2026-09-11'});assert(render.cards.every(c=>c.orientation==='direct'));
 assert(ctx.location.hash.includes('r=0'));assert.equal(ctx.App.readLink().reversals,false);
-const saved=JSON.stringify(render.cards);A.state.settings.reversals=true;const link=ctx.App.readLink();ctx.App.doSpread(link.spreadKey,link);assert.equal(JSON.stringify(render.cards),saved,'Shared link overrides local preference');
+// A second draw can cross a clock tick. Only the local display time is incidental.
+const reading=()=>render.cards.map(({date,...card})=>card);
+const saved=reading();A.state.settings.reversals=true;const link=ctx.App.readLink();
+ctx.App.doSpread(link.spreadKey,link);assert.deepEqual(reading(),saved,'Shared link overrides local preference');
 ctx.location.hash='#s=threecards&q=old&d=2026-09-11';assert.equal(ctx.App.readLink().reversals,true,'Old links retain reversals');
 ctx.App.doSpread('daily',{manualCards:[{...cards[0],reversed:true}],reversals:false});assert.equal(render.cards[0].orientation,'reversed','Manual orientation is preserved');
 const now=Date.now();ctx.State.history=[{schemaVersion:2,createdAt:new Date(now-1000).toISOString(),cards:[{cardId:cards[0].code,orientation:'direct'},{cardId:cards[22].code,orientation:'reversed'}]},{schemaVersion:2,createdAt:new Date(now-40*86400000).toISOString(),cards:[{cardId:cards[0].code,orientation:'direct'}]},{name:'Legacy'}];

@@ -40,6 +40,8 @@ window.UI = {
         const infoHtml = cards.map((item, index) => {
             const orientationText = item.orientation === 'reversed' ? 'Перевернутая' : 'Прямая';
             const orientationColor = item.orientation === 'reversed' ? 'var(--pink)' : 'var(--accent)';
+            const guide = window.ArcanaGuide?.[item.cardId];
+            const reading = item.orientation === 'reversed' ? guide?.reversed : guide?.direct;
 
             return `
                 <div class="info-block">
@@ -50,7 +52,8 @@ window.UI = {
                     ${UI.renderCorrespondences(item.correspondences)}
                     <div class="info-content-wrapper">
                         <div class="info-main-text">
-                            <p><strong> Общее значение:</strong><br>${item.general || "Описание отсутствует"}</p>
+                            <p class="reading-meaning"><strong>Общее значение</strong><br>${reading ? this.escape(reading) : item.general || "Описание отсутствует"}</p>
+                            ${reading && item.general ? `<details class="reading-alternative"><summary>Дополнительное толкование</summary><p>${item.general}</p></details>` : ''}
                             <div class="advice-box">
                                 <strong> Совет:</strong>
                                 ${UI.hasValue(item.advice)
@@ -123,6 +126,7 @@ window.UI = {
             </div>
             <div class="interpretation-area">
                 <h2>Толкование</h2>
+                ${window.ArcanaGuide ? '<p class="source-note arcana-credit">Общие значения карт даны в кратком пересказе по материалам arhangel.ru. Раскрой дополнительное толкование, чтобы сравнить два прочтения.</p>' : ''}
                 ${infoHtml}
             </div>
         `;

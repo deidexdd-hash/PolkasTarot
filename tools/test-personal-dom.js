@@ -26,6 +26,16 @@ async function until(test){for(let i=0;i<150;i++){if(test())return;await new Pro
   await w.Personal.course();assert.equal($('#courseProgress').value,1);
   w.App.doSpread('threecards',{question:'Мой шаг'});const id=w.State.history[0].id;
   assert.equal(all('.personal-card-path').length,3);
+  for(const [i,card] of w.State.history[0].cards.entries()){
+   const block=all('.info-block')[i],entry=w.ArcanaGuide[card.cardId];
+   assert(block.querySelector('.reading-meaning').textContent.includes(entry[card.orientation]));
+   assert(block.querySelector('.reading-alternative').textContent.includes(card.general));
+   block.querySelector('button[aria-haspopup="dialog"]').click();
+   assert.equal($('.arcana-brief > :first-child').dataset.arcanaSide,card.orientation);
+   assert.equal($('.arcana-brief .is-drawn p').textContent,entry[card.orientation]);
+   assert.equal(all('.arcana-brief a').length,0);
+   w.UI.closeCard();
+  }
   w.Personal.view('step');assert.equal(all('.card-item:not([hidden])').length,1);
   $('.personal-pager button:last-child').click();assert.equal(w.Personal.step,1);
   w.Personal.view('list');assert.equal(all('.card-item:not([hidden])').length,3);
